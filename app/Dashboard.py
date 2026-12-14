@@ -60,14 +60,14 @@ def card(label, value, col, color, higher_is_better=True):
 
 
 kpi_cards([
-    {**card("Ad spend", money_compact(kpi["ad_spend"]), "ad_spend", "#7f8cff"), "trend": ""},  # spend: neutral
+    {**card("Ad spend", money_compact(kpi["ad_spend"]), "ad_spend", "#8e98c9"), "trend": ""},  # spend: neutral
     card("Attributed revenue", money_compact(kpi["attributed_revenue"]), "attributed_revenue", ACCENT),
     card("ROAS", num(kpi["roas"]) + "x", "roas", ACCENT_2),
-    card("ACoS", pct(kpi["acos"], 1), "acos", "#ff8fb1", higher_is_better=False),
-    card("CTR", pct(kpi["ctr"]), "ctr", "#4f9dff"),
-    card("CPC", money(kpi["cpc"], 2), "cpc", "#ffa94d", higher_is_better=False),
-    card("Conversion rate", pct(kpi["cvr"]), "cvr", "#2ee6a8"),
-    {"label": "Campaign profit*", "value": money_compact(kpi.get("campaign_profit")), "color": "#c9bcff",
+    card("ACoS", pct(kpi["acos"], 1), "acos", "#d98a9e", higher_is_better=False),
+    card("CTR", pct(kpi["ctr"]), "ctr", "#6f8fd6"),
+    card("CPC", money(kpi["cpc"], 2), "cpc", "#d9a55b", higher_is_better=False),
+    card("Conversion rate", pct(kpi["cvr"]), "cvr", "#5bb89a"),
+    {"label": "Campaign profit*", "value": money_compact(kpi.get("campaign_profit")), "color": "#e9d8b4",
      "sub": f"{pct(kpi.get('profit_coverage_pct'), 0)} of spend has cost data"},
 ])
 st.caption(
@@ -91,10 +91,10 @@ fig.update_yaxes(tickprefix="$", tickformat="~s")
 c1.plotly_chart(fig, width="stretch")
 
 fig = go.Figure()
-fig.add_hrect(y0=0, y1=settings.roas_threshold, fillcolor="rgba(255,107,139,0.08)", line_width=0)
-fig.add_hline(y=settings.roas_threshold, line_dash="dot", line_color="#ff6b8b",
+fig.add_hrect(y0=0, y1=settings.roas_threshold, fillcolor="rgba(217,112,127,0.08)", line_width=0)
+fig.add_hline(y=settings.roas_threshold, line_dash="dot", line_color="#d9707f",
               annotation_text=f"Review below {settings.roas_threshold:.1f}x", annotation_position="bottom left",
-              annotation_font_color="#ff8fa6")
+              annotation_font_color="#e39aa5")
 for r in sorted(tr["retailer"].unique()):
     d = tr[tr["retailer"] == r]
     col = RETAILER_COLORS.get(r, ACCENT)
@@ -137,8 +137,8 @@ fig = go.Figure(go.Bar(x=rs["roas"], y=rs["retailer"], orientation="h",
                        text=rs["roas"].map(lambda v: f"{v:.2f}x"), textposition="outside",
                        textfont=dict(family="JetBrains Mono, monospace", color="#e6e9f2"),
                        hovertemplate="%{y}: %{x:.2f}x<extra></extra>"))
-fig.add_vline(x=settings.roas_threshold, line_dash="dot", line_color="#ff6b8b",
-              annotation_text=f"{settings.roas_threshold:.1f}x", annotation_font_color="#ff8fa6")
+fig.add_vline(x=settings.roas_threshold, line_dash="dot", line_color="#d9707f",
+              annotation_text=f"{settings.roas_threshold:.1f}x", annotation_font_color="#e39aa5")
 fig.update_layout(**PLOT_LAYOUT, title="ROAS by retailer", showlegend=False, bargap=0.45)
 fig.update_xaxes(ticksuffix="x", range=[0, rs["roas"].max() * 1.25])
 c3.plotly_chart(fig, width="stretch")
@@ -168,16 +168,16 @@ fig = px.scatter(cm, x="ad_spend", y="roas", size="attributed_revenue", color="r
                              "retailer": False},
                  labels={"ad_spend": "Ad spend", "roas": "ROAS (x)", "attributed_revenue": "Revenue"})
 fig.update_traces(marker=dict(opacity=0.8, line=dict(color="#0a0e1a", width=1.5)))
-fig.add_hrect(y0=0, y1=settings.roas_threshold, fillcolor="rgba(255,107,139,0.07)", line_width=0)
-fig.add_hline(y=settings.roas_threshold, line_dash="dot", line_color="#ff6b8b")
+fig.add_hrect(y0=0, y1=settings.roas_threshold, fillcolor="rgba(217,112,127,0.07)", line_width=0)
+fig.add_hline(y=settings.roas_threshold, line_dash="dot", line_color="#d9707f")
 xmax, ymax = cm["ad_spend"].max(), cm["roas"].max()
-for x, y, text, col in [(xmax * 1.06, ymax * 1.05, "SCALE · high spend, high return", "#2ee6a8"),
-                        (xmax * 1.06, settings.roas_threshold * 0.1, "FIX · high spend, low return", "#ff8fa6")]:
+for x, y, text, col in [(xmax * 1.06, ymax * 1.05, "SCALE · high spend, high return", "#5bb89a"),
+                        (xmax * 1.06, settings.roas_threshold * 0.1, "FIX · high spend, low return", "#e39aa5")]:
     fig.add_annotation(x=x, y=y, text=text, showarrow=False, xanchor="right", font=dict(color=col, size=11))
 for _, r in cm.nsmallest(3, "roas").iterrows():
-    fig.add_annotation(x=r["ad_spend"], y=r["roas"], text=r["campaign_id"], showarrow=True, arrowcolor="#ff8fa6",
+    fig.add_annotation(x=r["ad_spend"], y=r["roas"], text=r["campaign_id"], showarrow=True, arrowcolor="#e39aa5",
                        ax=-44 if r["ad_spend"] > xmax * 0.6 else 30, ay=-30,
-                       font=dict(color="#ffd1dc", size=11, family="JetBrains Mono, monospace"))
+                       font=dict(color="#f0d5da", size=11, family="JetBrains Mono, monospace"))
 fig.update_layout(**PLOT_LAYOUT, height=440)
 fig.update_xaxes(tickprefix="$", tickformat="~s", range=[-xmax * 0.02, xmax * 1.12])
 fig.update_yaxes(ticksuffix="x", range=[0, ymax * 1.12])

@@ -18,15 +18,15 @@ from backend import analytics  # noqa: E402
 from backend.analytics import Filters  # noqa: E402
 
 # Fixed color per retailer (identity follows the entity, never its rank). Tuned for the dark theme.
-RETAILER_COLORS = {"Amazon": "#4f9dff", "Walmart": "#ffa94d", "Target": "#2ee6a8"}
-ACCENT, ACCENT_2, MUTED, GRID = "#8b6cff", "#5ee1ff", "#8b93a7", "rgba(255,255,255,0.06)"
+RETAILER_COLORS = {"Amazon": "#6f8fd6", "Walmart": "#d9a55b", "Target": "#5bb89a"}
+ACCENT, ACCENT_2, MUTED, GRID = "#c9a96e", "#9fb4d9", "#8b93a7", "rgba(255,255,255,0.06)"
 STATIC = Path(__file__).resolve().parent / "static"
 
 # A small Plotly template layered on plotly_dark, so every chart (px or go) gets the same fonts and title style.
 pio.templates["signal"] = go.layout.Template(layout=dict(
     title=dict(font=dict(family="Space Grotesk, Inter, sans-serif", size=15, color="#e6e9f2"), x=0.01, xanchor="left",
                y=0.97, yanchor="top", yref="container"),
-    colorway=["#4f9dff", "#ffa94d", "#2ee6a8", "#8b6cff", "#5ee1ff", "#ff6b8b"],
+    colorway=["#6f8fd6", "#d9a55b", "#5bb89a", "#c9a96e", "#9fb4d9", "#d9707f"],
 ))
 PLOT_LAYOUT = dict(
     template="plotly_dark+signal",
@@ -44,12 +44,12 @@ PLOT_LAYOUT = dict(
 _CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap');
-:root { --accent:#8b6cff; --accent2:#5ee1ff; --panel:#11182b; --panel2:#141b2e; --line:rgba(255,255,255,.08);
-        --muted:#8b93a7; --text:#e6e9f2; --good:#2ee6a8; --bad:#ff6b8b; }
+:root { --accent:#c9a96e; --accent2:#9fb4d9; --panel:#11182b; --panel2:#141b2e; --line:rgba(255,255,255,.08);
+        --muted:#8b93a7; --text:#e6e9f2; --good:#5bb89a; --bad:#d9707f; }
 [data-testid="stAppViewContainer"] {
   background:
-    radial-gradient(1200px 500px at 15% -10%, rgba(139,108,255,.16), transparent 60%),
-    radial-gradient(900px 420px at 95% 0%, rgba(94,225,255,.10), transparent 60%),
+    radial-gradient(1200px 500px at 15% -10%, rgba(201,169,110,.16), transparent 60%),
+    radial-gradient(900px 420px at 95% 0%, rgba(159,180,217,.10), transparent 60%),
     #0a0e1a;
 }
 [data-testid="stHeader"] { background: transparent; }
@@ -58,29 +58,29 @@ _CSS = """
 
 /* hero */
 .hero { position:relative; padding:28px 30px 24px; border-radius:20px; margin-bottom:22px; overflow:hidden;
-  background: linear-gradient(135deg, rgba(139,108,255,.20), rgba(94,225,255,.06) 55%, rgba(20,27,46,.6));
-  border:1px solid rgba(139,108,255,.28); box-shadow: 0 20px 60px -30px rgba(139,108,255,.55); }
+  background: linear-gradient(135deg, rgba(201,169,110,.20), rgba(159,180,217,.06) 55%, rgba(20,27,46,.6));
+  border:1px solid rgba(201,169,110,.28); box-shadow: 0 20px 60px -30px rgba(201,169,110,.55); }
 .hero:after { content:""; position:absolute; inset:0; pointer-events:none;
   background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
   background-size: 28px 28px; mask-image: linear-gradient(90deg, transparent 35%, #000 100%); opacity:.55; }
 .hero .eyebrow { font: 600 11px/1 Inter, sans-serif; letter-spacing:.18em; text-transform:uppercase; color:var(--accent2); }
 .hero h1 { font-family:'Space Grotesk', sans-serif !important; font-size:2.4rem !important; font-weight:700 !important;
   margin:.35rem 0 .2rem !important; padding:0 !important; line-height:1.1 !important;
-  background: linear-gradient(90deg, #fff 10%, #c9bcff 55%, #8be9ff);
+  background: linear-gradient(90deg, #fff 10%, #e9d8b4 55%, #c9a96e);
   -webkit-background-clip:text; background-clip:text; color:transparent; }
 .hero p { color:#b7bfd3; margin:0 0 14px; font-size:.98rem; }
 .pills { display:flex; flex-wrap:wrap; gap:8px; position:relative; z-index:1; }
 .pill { font:500 12px/1 Inter, sans-serif; padding:7px 11px; border-radius:999px; border:1px solid var(--line);
   background: rgba(10,14,26,.55); color:#cfd5e4; display:inline-flex; align-items:center; gap:7px; }
 .pill .dot { width:7px; height:7px; border-radius:50%; background:var(--good); box-shadow:0 0 10px var(--good); }
-.pill.warn .dot { background:#ffc857; box-shadow:0 0 10px #ffc857; }
+.pill.warn .dot { background:#e2b65c; box-shadow:0 0 10px #e2b65c; }
 
 /* KPI cards */
 .kpis { display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:14px; margin: 4px 0 10px; }
 @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .kpi { position:relative; padding:16px 16px 12px; border-radius:16px; background: linear-gradient(180deg, var(--panel2), var(--panel));
   border:1px solid var(--line); overflow:hidden; transition: transform .15s ease, border-color .15s ease; }
-.kpi:hover { transform: translateY(-2px); border-color: rgba(139,108,255,.45); }
+.kpi:hover { transform: translateY(-2px); border-color: rgba(201,169,110,.45); }
 .kpi:before { content:""; position:absolute; left:0; top:0; right:0; height:2px; background: var(--c, var(--accent)); opacity:.9; }
 .kpi .label { font:600 11px/1.2 Inter, sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
 .kpi .value { font:600 1.65rem/1.15 'JetBrains Mono', ui-monospace, monospace; color:var(--text); margin:8px 0 2px; white-space:nowrap; }
@@ -106,7 +106,8 @@ _CSS = """
 [data-testid="stExpander"] details { border-radius:14px; border:1px solid var(--line); background: var(--panel); }
 [data-testid="stAlert"] { border-radius:14px; }
 .stButton button[kind="primary"], .stFormSubmitButton button[kind="primary"] {
-  background: linear-gradient(90deg, var(--accent), #6f8bff); border:0; box-shadow: 0 8px 24px -10px rgba(139,108,255,.8); }
+  background: linear-gradient(90deg, var(--accent), #a8854c); border:0; color:#15110a !important;
+  box-shadow: 0 8px 24px -10px rgba(201,169,110,.8); }
 .stButton button[kind="secondary"] { border-radius:12px; border:1px solid var(--line); background: var(--panel); }
 .stButton button[kind="secondary"]:hover { border-color: var(--accent); color:#fff; }
 </style>

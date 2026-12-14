@@ -30,13 +30,13 @@ if claude.empty:
 
 left, right = st.columns(2)
 fig = px.histogram(calls, x="latency_ms", color="mode", nbins=30, title="End-to-end latency (ms)",
-                   color_discrete_map={"offline": "#8b6cff", "claude": "#5ee1ff"})
+                   color_discrete_map={"offline": "#c9a96e", "claude": "#9fb4d9"})
 left.plotly_chart(fig.update_layout(**PLOT_LAYOUT), width="stretch")
 if not tools.empty:
     agg = tools.groupby("tool_name").agg(calls=("id", "count"), p50_ms=("latency_ms", "median"),
                                          errors=("status", lambda s: (s == "error").sum())).reset_index()
     fig = px.bar(agg.sort_values("calls"), x="calls", y="tool_name", orientation="h", title="MCP tool calls",
-                 color_discrete_sequence=["#5ee1ff"], hover_data=["p50_ms", "errors"])
+                 color_discrete_sequence=["#9fb4d9"], hover_data=["p50_ms", "errors"])
     right.plotly_chart(fig.update_layout(**PLOT_LAYOUT), width="stretch")
 
 st.subheader("Request log")
