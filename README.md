@@ -5,7 +5,7 @@ Target, validates it, calculates ROAS, CTR, CPC, conversion rate, ACoS and profi
 dashboard, and adds an AI campaign assistant. The assistant answers questions through **MCP tools**, grounds
 every number in calculated metrics, and sends budget recommendations to a **human approval queue**.
 
-> **Honesty note.** All campaign data is **synthetic** (seeded generator). Retailer APIs are **simulated**
+> **Note on data and scope.** All campaign data is **synthetic** (seeded generator). Retailer APIs are **simulated**
 > locally. There are no real retailer integrations and no production deployment. The Claude-powered mode is
 > implemented and covered by tests that use a fake API client. It has **not** been run against the live API
 > in this repository's recorded results, because no API key was available when they were generated (see
@@ -92,9 +92,10 @@ this app, from Claude Code (`.mcp.json`) and from Claude Desktop.
 ## Screenshots
 | | |
 |---|---|
-| ![Assistant](screenshots/02_assistant_budget_review.png) AI assistant → recommendations queued | ![Decline](screenshots/03_assistant_decline.png) Decline diagnosis with drivers |
-| ![Approvals](screenshots/04_recommendations.png) Human approval queue | ![Reports](screenshots/05_reports.png) Scheduled / manual reports |
-| ![Ingestion](screenshots/06_data_ingestion.png) Ingestion with validation history | ![Observability](screenshots/07_observability.png) Token, cost and latency tracking |
+| ![Weekly trends](screenshots/02_weekly_trends.png) Weekly revenue and ROAS trends | ![Retailers](screenshots/03_retailer_comparison.png) Retailer comparison |
+| ![Campaign map](screenshots/04_campaign_map.png) Campaign map: spend vs ROAS | ![Decline](screenshots/05_assistant_decline.png) AI assistant: decline diagnosis, grounded |
+| ![Approvals](screenshots/06_recommendations.png) Human approval queue | ![Reports](screenshots/07_reports.png) Scheduled / manual reports |
+| ![Ingestion](screenshots/08_data_ingestion.png) Ingestion with validation history | ![Observability](screenshots/09_observability.png) Token, cost and latency tracking |
 
 ## Installation
 
@@ -228,10 +229,20 @@ read-only role. CI (`.github/workflows/ci.yml`) runs lint, both test passes, the
 - The UI loads its fonts (Inter, Space Grotesk, JetBrains Mono) from Google Fonts; offline it falls back to system fonts.
 - The Docker stack was validated with `docker compose config` only; it was not started locally during development.
 
-## Claude Code usage
-Built with Claude Code. The repo ships reusable project skills: `campaign-analysis`, `report-generation`,
-`code-review` and `testing` in `.claude/skills/`. It also includes a `CLAUDE.md` with architecture rules and an
-MCP registration. See [docs/CLAUDE_CODE_SKILLS.md](docs/CLAUDE_CODE_SKILLS.md).
+## How I built it
+I built this project with **Claude Code as an AI pair programmer**. How the work was split:
+- **Me:** defined the business problem, the requirements and the guardrails (synthetic data only, read-only AI
+  access, MCP for all AI data access, human approval before any budget change, measured vs estimated figures kept
+  separate). I reviewed the running app and the results at each stage, directed the UI redesign, and decided what
+  to publish.
+- **Claude Code:** proposed the implementation plan and wrote most of the code, tests and docs within those
+  constraints, then ran the tests, evals and screenshots.
+- **Together:** each layer was checked before the next one started (tests plus the running app). The bugs found
+  that way, and how they were fixed, are listed in [docs/FINAL_IMPLEMENTATION_REPORT.md](docs/FINAL_IMPLEMENTATION_REPORT.md).
+
+The repo also ships the Claude Code setup used day to day: project skills (`campaign-analysis`, `report-generation`,
+`code-review`, `testing`) in `.claude/skills/`, a `CLAUDE.md` with architecture rules, and an MCP registration.
+See [docs/CLAUDE_CODE_SKILLS.md](docs/CLAUDE_CODE_SKILLS.md).
 
 ## Repository layout
 ```

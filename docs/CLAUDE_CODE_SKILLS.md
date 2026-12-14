@@ -33,13 +33,18 @@ Says where each kind of test goes, how to run on SQLite vs Postgres, and the rul
 tests, take expected values from hand calculation or the reference, add negative controls.
 - *"Add a test for the new CPA threshold using the testing skill."*
 
-## How Claude Code was used to build this repo
-- Planning: inspected the empty directory and toolchain, then wrote `docs/IMPLEMENTATION_PLAN.md` before coding.
-- Incremental build with verification after each layer (data → metrics → dashboard → API → MCP → agent → evals).
-- Running the real stack and reading the output found bugs that unit tests did not:
-  - The calibration pass showed the first synthetic dataset was too noisy (spurious "declines") and uniformly unprofitable.
+## How I worked with Claude Code
+- **Plan first:** I wrote the requirements and guardrails; Claude Code turned them into `docs/IMPLEMENTATION_PLAN.md`
+  before any code was written.
+- **Build in layers, verify each one:** data → metrics → dashboard → API → MCP → agent → evals, with tests and a
+  run of the real app after each layer.
+- **Review the real output, not just the tests.** Running the stack and looking at the results caught problems the
+  unit tests did not:
+  - The first synthetic dataset was too noisy (spurious "declines") and every campaign lost money.
   - MCP SDK 2.x renamed result fields (`is_error`, `structured_content`) and hides non-`ToolError` exceptions from the model.
   - An injection regex blocked legitimate "why did revenue drop?" questions.
   - Errors inside the MCP session were wrapped in `ExceptionGroup`, hiding the root cause in logs.
-  - Screenshot review caught a misleading partial-week drop in the weekly trend chart.
-  - Repeated questions queued duplicate pending recommendations.
+  - Reviewing the dashboard showed a misleading partial-week drop in the weekly trend chart.
+  - Asking the same question twice queued duplicate pending recommendations.
+- **Iterate on design:** after the first version worked, I asked for a more distinctive UI, then a richer, less
+  neon palette; both rounds were checked in the browser before committing.

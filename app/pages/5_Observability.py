@@ -21,8 +21,12 @@ claude = calls[calls["mode"] == "claude"]
 c = st.columns(6)
 c[0].metric("Requests", len(calls))
 c[1].metric("Error rate", f"{(calls['status'] == 'error').mean() * 100:.1f}%")
-c[2].metric("p50 latency", f"{calls['latency_ms'].median():,.0f} ms")
-c[3].metric("p95 latency", f"{calls['latency_ms'].quantile(0.95):,.0f} ms")
+def dur(ms: float) -> str:
+    return f"{ms / 1000:.2f} s" if ms >= 1000 else f"{ms:.0f} ms"
+
+
+c[2].metric("p50 latency", dur(calls["latency_ms"].median()))
+c[3].metric("p95 latency", dur(calls["latency_ms"].quantile(0.95)))
 c[4].metric("Tokens (measured)", f"{int(claude['input_tokens'].fillna(0).sum() + claude['output_tokens'].fillna(0).sum()):,}")
 c[5].metric("Est. cost (USD)", f"${claude['estimated_cost_usd'].fillna(0).sum():.3f}")
 if claude.empty:
