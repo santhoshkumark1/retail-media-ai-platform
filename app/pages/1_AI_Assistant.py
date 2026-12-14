@@ -7,7 +7,8 @@ from ui import fmt_num, page_header  # noqa: I001
 from agents.campaign_agent import ask_sync
 from backend.config import get_settings
 
-page_header("AI Campaign Assistant", "Ask questions in plain English. Answers come from MCP analytics tools.")
+page_header("AI Campaign Assistant", "Ask questions in plain English. Answers come from MCP analytics tools.",
+            eyebrow="AI copilot · MCP tools")
 settings = get_settings()
 mode = settings.resolved_agent_mode()
 if mode == "claude":

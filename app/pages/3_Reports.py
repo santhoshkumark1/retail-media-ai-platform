@@ -11,7 +11,7 @@ from backend.config import get_settings
 from database import db
 from workflows.reporting import run_and_log
 
-page_header("Automated Reports", "Weekly Excel report + executive summary")
+page_header("Automated Reports", "Weekly Excel report + executive summary", eyebrow="Workflow automation")
 settings = get_settings()
 
 c1, c2 = st.columns([1, 2])
@@ -41,4 +41,7 @@ for f in files[:12]:
 st.subheader("Run history")
 with db.get_engine().connect() as conn:
     runs = pd.DataFrame(conn.execute(select(db.report_runs).order_by(db.report_runs.c.id.desc()).limit(50)).mappings().all())
-st.dataframe(runs, hide_index=True, width="stretch") if not runs.empty else st.caption("No runs recorded.")
+if runs.empty:
+    st.caption("No runs recorded.")
+else:
+    st.dataframe(runs, hide_index=True, width="stretch")

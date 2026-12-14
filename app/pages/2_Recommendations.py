@@ -7,7 +7,8 @@ from ui import fmt_num, page_header  # noqa: I001
 
 from backend import recommendations as recs
 
-page_header("Recommendation Approvals", "Human-in-the-loop review of AI and rule-based budget recommendations")
+page_header("Recommendation Approvals", "Human-in-the-loop review of AI and rule-based budget recommendations",
+            eyebrow="Human in the loop")
 st.warning("Approving a recommendation only records the decision. This system has no ability to change "
            "budgets in any retailer account; approved items are exported for a person to action manually.", icon="🔒")
 

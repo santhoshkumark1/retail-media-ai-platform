@@ -1,6 +1,21 @@
+# "Signal" theme: dark command-center look for the retail media dashboard.
 [theme]
-base = "light"
-primaryColor = "#257de0"
+base = "dark"
+primaryColor = "#8b6cff"
+backgroundColor = "#0a0e1a"
+secondaryBackgroundColor = "#141b2e"
+textColor = "#e6e9f2"
+linkColor = "#5ee1ff"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Space Grotesk:https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap"
+chartCategoricalColors = ["#4f9dff", "#ffa94d", "#2ee6a8", "#8b6cff", "#5ee1ff", "#ff6b8b"]
+
+[theme.sidebar]
+backgroundColor = "#0d1222"
+secondaryBackgroundColor = "#161e33"
+
+[server]
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false

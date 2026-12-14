@@ -84,6 +84,9 @@ this app, from Claude Code (`.mcp.json`) and from Claude Desktop.
 - **Human-in-the-loop**: approval queue with reviewer name, note and timestamp. It de-duplicates pending items
   and exports approved items as an action list for a person to apply manually.
 - **Reporting**: weekly Excel (8 sheets) + Markdown executive summary, scheduled with APScheduler cron and runnable on demand.
+- **Custom "Signal" UI**: dark command-center theme (`.streamlit/config.toml` + `app/ui.py`), KPI cards with weekly
+  sparklines and week-over-week change, stacked revenue area chart, spend-share donut, and a campaign bubble map
+  (spend × ROAS × revenue) that highlights where budget leaks.
 - **Observability**: per-request tokens (measured), estimated USD cost, latency, status, errors, per-tool latency, JSONL log.
 
 ## Screenshots
@@ -222,6 +225,7 @@ read-only role. CI (`.github/workflows/ci.yml`) runs lint, both test passes, the
 - Cost figures are estimates from list prices (no caching discounts). Offline-mode latency includes starting the
   MCP server per request; a long-lived MCP session would be faster.
 - No authentication or role-based access on the API or dashboard. Add SSO before any shared deployment.
+- The UI loads its fonts (Inter, Space Grotesk, JetBrains Mono) from Google Fonts; offline it falls back to system fonts.
 - The Docker stack was validated with `docker compose config` only; it was not started locally during development.
 
 ## Claude Code usage

@@ -12,7 +12,7 @@ from backend.ingestion import ingest_upload
 from backend.validation import SchemaError
 from database import db
 
-page_header("Data Ingestion", "Upload CSV / Excel exports or pull from the simulated retailer APIs")
+page_header("Data Ingestion", "Upload CSV / Excel exports or pull from the simulated retailer APIs", eyebrow="Data pipeline")
 settings = get_settings()
 
 t1, t2 = st.tabs(["Upload file", "Simulated retailer API"])
@@ -57,4 +57,7 @@ st.subheader("Ingestion history")
 with db.get_engine().connect() as conn:
     runs = pd.DataFrame(conn.execute(select(db.ingestion_runs).order_by(db.ingestion_runs.c.id.desc()).limit(50))
                         .mappings().all())
-st.dataframe(runs, hide_index=True, width="stretch") if not runs.empty else st.caption("No ingestion runs yet.")
+if runs.empty:
+    st.caption("No ingestion runs yet.")
+else:
+    st.dataframe(runs, hide_index=True, width="stretch")
