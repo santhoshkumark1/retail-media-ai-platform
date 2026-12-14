@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make test)",
+      "Bash(make lint)",
+      "Bash(make eval)",
+      "Bash(.venv/bin/python -m pytest:*)",
+      "Bash(.venv/bin/ruff check:*)",
+      "Bash(.venv/bin/python -m evaluations.run_evals --mode offline:*)",
+      "Bash(.venv/bin/python -m workflows.reporting:*)",
+      "mcp__retail-media-analytics__get_data_coverage",
+      "mcp__retail-media-analytics__get_campaign_metrics",
+      "mcp__retail-media-analytics__compare_retailers",
+      "mcp__retail-media-analytics__find_underperforming_campaigns",
+      "mcp__retail-media-analytics__analyze_performance_change",
+      "mcp__retail-media-analytics__get_budget_review_candidates"
+    ],
+    "ask": [
+      "Bash(.venv/bin/python -m evaluations.run_evals --mode claude:*)",
+      "mcp__retail-media-analytics__generate_weekly_report"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(cat .env*)",
+      "Bash(git push:*)"
+    ]
+  },
+  "enableAllProjectMcpServers": false
+}

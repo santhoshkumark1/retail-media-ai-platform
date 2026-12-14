@@ -1,0 +1,15 @@
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["B905", "S101", "S608", "B008", "S311", "S105", "S106", "E402"]  # asserts in tests, bound-param SQL builder, FastAPI Depends/Query defaults, synthetic-data RNG, demo-only creds
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

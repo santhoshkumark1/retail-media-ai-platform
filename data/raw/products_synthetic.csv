@@ -1,0 +1,11 @@
+product_id,product,category,avg_price,gross_margin_pct
+P-1001,HydraFresh Sparkling Water 12pk,Beverages,6.49,0.32
+P-1002,PeakBrew Cold Brew Coffee,Beverages,4.99,0.38
+P-1003,CrunchCraft Protein Bars 10ct,Snacks,14.99,0.41
+P-1004,GoldenGrain Granola,Snacks,7.49,0.36
+P-1005,PureGlow Facial Cleanser,Beauty,12.99,0.55
+P-1006,SilkStrand Shampoo,Beauty,9.99,0.5
+P-1007,BrightSmile Whitening Toothpaste,Personal Care,5.49,0.45
+P-1008,TinyToes Baby Wipes 6pk,Baby,18.99,0.28
+P-1009,PawPrime Grain-Free Dog Food,Pet,42.99,
+P-1010,CleanWave Laundry Pods 42ct,Household,15.99,
