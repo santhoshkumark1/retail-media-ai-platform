@@ -34,6 +34,8 @@ class Settings:
     llm_model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "claude-opus-5-5"))
     llm_effort: str = field(default_factory=lambda: os.getenv("LLM_EFFORT", "medium"))
     llm_max_tool_rounds: int = field(default_factory=lambda: int(os.getenv("LLM_MAX_TOOL_ROUNDS", "6")))
+    # System prompt version from prompts/versions/ (v1 basic, v2 structured, v3 few-shot).
+    prompt_version: str = field(default_factory=lambda: os.getenv("PROMPT_VERSION", "v2"))
     # "auto" = Claude if a key is configured, otherwise the deterministic offline agent.
     agent_mode: str = field(default_factory=lambda: os.getenv("AGENT_MODE", "auto"))
     roas_threshold: float = field(default_factory=lambda: float(os.getenv("ROAS_THRESHOLD", "2.0")))

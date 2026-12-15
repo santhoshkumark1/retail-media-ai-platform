@@ -1,0 +1,122 @@
+{
+  "runs_per_case": 3,
+  "paid_cases": 22,
+  "blocked_cases_free": 6,
+  "tool_definition_tokens": 1236,
+  "median_tool_result_tokens": 706,
+  "scenarios": {
+    "low": {
+      "api_calls_per_question": 2,
+      "output_tokens_per_call": 400
+    },
+    "typical": {
+      "api_calls_per_question": 3,
+      "output_tokens_per_call": 900
+    },
+    "high": {
+      "api_calls_per_question": 4,
+      "output_tokens_per_call": 1800
+    }
+  },
+  "rows": [
+    {
+      "prompt": "v1",
+      "model": "claude-opus-5-5",
+      "questions": 66,
+      "low_input_tokens": 245208,
+      "low_cost_usd": 2.0368,
+      "typical_input_tokens": 576306,
+      "typical_cost_usd": 5.8692,
+      "high_input_tokens": 1336800,
+      "high_cost_usd": 14.8512
+    },
+    {
+      "prompt": "v1",
+      "model": "claude-sonnet-5-5",
+      "questions": 66,
+      "low_input_tokens": 245208,
+      "low_cost_usd": 1.0184,
+      "typical_input_tokens": 576306,
+      "typical_cost_usd": 2.9346,
+      "high_input_tokens": 1336800,
+      "high_cost_usd": 7.4256
+    },
+    {
+      "prompt": "v1",
+      "model": "claude-haiku-5-5",
+      "questions": 66,
+      "low_input_tokens": 245208,
+      "low_cost_usd": 0.0509,
+      "typical_input_tokens": 576306,
+      "typical_cost_usd": 0.1467,
+      "high_input_tokens": 1336800,
+      "high_cost_usd": 0.3713
+    },
+    {
+      "prompt": "v2",
+      "model": "claude-opus-5-5",
+      "questions": 66,
+      "low_input_tokens": 311502,
+      "low_cost_usd": 2.302,
+      "typical_input_tokens": 675747,
+      "typical_cost_usd": 6.267,
+      "high_input_tokens": 1469388,
+      "high_cost_usd": 15.3816
+    },
+    {
+      "prompt": "v2",
+      "model": "claude-sonnet-5-5",
+      "questions": 66,
+      "low_input_tokens": 311502,
+      "low_cost_usd": 1.151,
+      "typical_input_tokens": 675747,
+      "typical_cost_usd": 3.1335,
+      "high_input_tokens": 1469388,
+      "high_cost_usd": 7.6908
+    },
+    {
+      "prompt": "v2",
+      "model": "claude-haiku-5-5",
+      "questions": 66,
+      "low_input_tokens": 311502,
+      "low_cost_usd": 0.0576,
+      "typical_input_tokens": 675747,
+      "typical_cost_usd": 0.1567,
+      "high_input_tokens": 1469388,
+      "high_cost_usd": 0.3845
+    },
+    {
+      "prompt": "v3",
+      "model": "claude-opus-5-5",
+      "questions": 66,
+      "low_input_tokens": 395148,
+      "low_cost_usd": 2.6366,
+      "typical_input_tokens": 801216,
+      "typical_cost_usd": 6.7689,
+      "high_input_tokens": 1636680,
+      "high_cost_usd": 16.0507
+    },
+    {
+      "prompt": "v3",
+      "model": "claude-sonnet-5-5",
+      "questions": 66,
+      "low_input_tokens": 395148,
+      "low_cost_usd": 1.3183,
+      "typical_input_tokens": 801216,
+      "typical_cost_usd": 3.3844,
+      "high_input_tokens": 1636680,
+      "high_cost_usd": 8.0254
+    },
+    {
+      "prompt": "v3",
+      "model": "claude-haiku-5-5",
+      "questions": 66,
+      "low_input_tokens": 395148,
+      "low_cost_usd": 0.0659,
+      "typical_input_tokens": 801216,
+      "typical_cost_usd": 0.1692,
+      "high_input_tokens": 1636680,
+      "high_cost_usd": 0.4013
+    }
+  ]
+}

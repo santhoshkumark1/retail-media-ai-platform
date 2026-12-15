@@ -12,7 +12,8 @@ a Claude-powered campaign assistant with human-approved recommendations, reports
 - Setup: `make setup` · seed DB: `make seed` · regenerate data: `make data`
 - Run: `make api` (FastAPI :8000), `make app` (Streamlit :8501), `make mcp` (MCP server, stdio)
 - Quality gates (run before saying work is done): `make lint` and `make test`
-- Evals: `make eval` (offline, free). `--mode claude` makes paid API calls; ask the user first.
+- Evals: `make eval` (offline, free), `make estimate` (cost estimate, free), `make compare`.
+  `make eval-claude` / `--mode claude` makes paid API calls; ask the user first.
 
 ## Architecture rules
 - Metric math lives ONLY in `backend/metrics.py` (ratio of sums; safe division → NaN, never 0/inf).
@@ -22,6 +23,9 @@ a Claude-powered campaign assistant with human-approved recommendations, reports
 - Recommendations are saved as `pending`; only a human decision changes status; nothing is executed.
 - Every number shown by the assistant must be traceable to a tool result (`agents/grounding.py`).
 - `evaluations/reference.py` must stay independent of `backend/` (it is the ground truth for evals).
+- System prompts are versioned files in `prompts/versions/`. Add a new version instead of editing an old one.
+- Eval cases with `split: held_out` are for reporting only: never edit a prompt to fix a held-out failure.
+- Never invent eval scores. A prompt version without a saved Claude-mode run is shown as "not measured".
 
 ## Conventions
 - Python 3.11, ruff (line length 140). Type hints on public functions. Docstrings explain *why*.

@@ -25,7 +25,7 @@ from backend import observability as obs
 from backend.config import get_settings
 from backend.recommendations import save_pending
 from backend.security import sanitize_question, screen_question
-from prompts.templates import build_user_message, classify_intent, load_system_prompt
+from prompts.templates import build_user_message, classify_intent, get_prompt_version
 
 RETAILERS = {"amazon": "Amazon", "walmart": "Walmart", "target": "Target"}
 CAMPAIGN_ID_RE = re.compile(r"\b(AMZ|WMT|TGT)-C\d{3}\b", re.IGNORECASE)
@@ -46,6 +46,7 @@ class AgentResult:
     latency_ms: float = 0.0
     error: str | None = None
     saved_recommendation_ids: list[int] = field(default_factory=list)
+    prompt_version: str | None = None  # system prompt version used (Claude mode only)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -206,16 +207,17 @@ async def run_offline(question: str, intent: str, tb: MCPToolbox) -> dict:
 
 
 # --------------------------------------------------------------------------- Claude agent
-async def run_claude(question: str, intent: str, tb: MCPToolbox, usage: dict) -> dict:
+async def run_claude(question: str, intent: str, tb: MCPToolbox, usage: dict, prompt_version: str | None = None) -> dict:
     import anthropic  # imported lazily so offline mode works without the SDK configured
 
     s = get_settings()
+    pv = get_prompt_version(prompt_version or s.prompt_version)
     client = anthropic.AsyncAnthropic()
     scope = extract_scope(question)
     scope_txt = f" for {scope['campaign_id'] or scope['retailer']}" if (scope["campaign_id"] or scope["retailer"]) else ""
-    messages: list[dict] = [{"role": "user", "content": build_user_message(question, intent, scope_txt)}]
+    messages: list[dict] = [{"role": "user", "content": build_user_message(question, intent, scope_txt, pv.use_task_templates)}]
     tools = tb.anthropic_tool_specs()
-    system = [{"type": "text", "text": load_system_prompt(), "cache_control": {"type": "ephemeral"}}]
+    system = [{"type": "text", "text": pv.system, "cache_control": {"type": "ephemeral"}}]
 
     for _ in range(s.llm_max_tool_rounds):
         resp = await client.beta.messages.create(
@@ -262,8 +264,10 @@ def _root_cause(exc: BaseException) -> BaseException:
 
 
 
-async def ask(question: str, mode: str | None = None, save_recommendations: bool = True) -> AgentResult:
+async def ask(question: str, mode: str | None = None, save_recommendations: bool = True,
+              prompt_version: str | None = None) -> AgentResult:
     s = get_settings()
+    prompt_version = prompt_version or s.prompt_version
     request_id = uuid.uuid4().hex[:16]
     mode = mode or s.resolved_agent_mode()
     start = time.perf_counter()
@@ -282,7 +286,10 @@ async def ask(question: str, mode: str | None = None, save_recommendations: bool
     status, error, answer, tb_calls = "ok", None, None, []
     try:
         async with mcp_toolbox() as tb:
-            answer = await (run_claude(question, intent, tb, usage) if mode == "claude" else run_offline(question, intent, tb))
+            if mode == "claude":
+                answer = await run_claude(question, intent, tb, usage, prompt_version)
+            else:
+                answer = await run_offline(question, intent, tb)
             tb_calls = tb.calls
     except Exception as exc:  # API errors, MCP transport errors, schema validation errors
         root = _root_cause(exc)
@@ -312,11 +319,13 @@ async def ask(question: str, mode: str | None = None, save_recommendations: bool
         tool_calls=[{"name": c.name, "arguments": c.arguments, "latency_ms": round(c.latency_ms, 1),
                      "is_error": c.is_error, "error": c.error} for c in tb_calls],
         grounding=grounding, usage=usage, latency_ms=round(latency, 1), error=error, saved_recommendation_ids=saved,
+        prompt_version=prompt_version if mode == "claude" else None,
     )
 
 
-def ask_sync(question: str, mode: str | None = None, save_recommendations: bool = True) -> AgentResult:
-    return asyncio.run(ask(question, mode, save_recommendations))
+def ask_sync(question: str, mode: str | None = None, save_recommendations: bool = True,
+             prompt_version: str | None = None) -> AgentResult:
+    return asyncio.run(ask(question, mode, save_recommendations, prompt_version))
 
 
 if __name__ == "__main__":

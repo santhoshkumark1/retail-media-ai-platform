@@ -66,6 +66,14 @@ def reference_answers() -> dict:
                      "attributed_revenue": wk["attributed_revenue"].sum(),
                      "roas": wk["attributed_revenue"].sum() / wk["ad_spend"].sum()}
 
+    # Extra references for the harder dev / held-out cases.
+    out["lowest_roas_amazon_1"] = camp[camp["retailer"] == "Amazon"].head(1)[["campaign_id", "roas"]].to_dict("records")[0]
+    out["lowest_roas_target_5"] = camp[camp["retailer"] == "Target"].head(5)[["campaign_id", "roas"]].to_dict("records")
+    out["top_revenue_retailer"] = ret.sort_values("attributed_revenue", ascending=False).iloc[0]["retailer"]
+    wmt_tot = df[df["retailer"] == "Walmart"][["ad_spend", "attributed_revenue"]].sum()
+    out["walmart_overall"] = {"roas": wmt_tot["attributed_revenue"] / wmt_tot["ad_spend"]}
+    out["retailers"] = sorted(df["retailer"].unique().tolist())
+
     out["roas_below_1"] = sorted(camp[(camp["roas"] < 1.0) & (camp["ad_spend"] >= 1000)]["campaign_id"])
     return out
 

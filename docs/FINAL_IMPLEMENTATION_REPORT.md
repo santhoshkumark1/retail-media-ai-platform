@@ -2,6 +2,12 @@
 
 Date: 2026-12-14 · Environment: macOS, Python 3.11.x, PostgreSQL 14 (local), anthropic SDK 2.20.0, mcp SDK 2.3.0.
 
+
+> **Update (2026-12-14):** three versioned system prompts (`prompts/versions/` v1 basic, v2 structured, v3
+> few-shot), a 28-case eval set split into 18 dev and 10 held-out cases with new check types, a prompt comparison
+> report and a Claude-mode cost estimate were added. Tests are now 66. The current numbers are in the README;
+> the sections below describe the original build and keep its original numbers.
+
 ## 1. Requirement status
 
 | # | Requirement | Status | Evidence |
