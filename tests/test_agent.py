@@ -178,3 +178,12 @@ def test_unknown_campaign_recommendations_are_dropped(monkeypatch):
     monkeypatch.setattr(campaign_agent, "run_offline", fake_offline)
     res = ask_sync("Which campaigns should be reviewed for budget?", mode="offline")
     assert res.answer["recommendations"] == [] and res.saved_recommendation_ids == []
+
+
+def test_grounding_ignores_years_in_prose_dates_but_not_real_numbers():
+    tool = [("generate_weekly_report", {"roas": 3.2422, "ad_spend": 26184.2})]
+    ok = {"answer": "For November 23–29, 2026, ROAS was 3.24x on $26,184 (data from Sep 1 to Nov 30, 2026; "
+                    "see the November 2026 report).", "key_metrics": [], "recommendations": []}
+    assert check_grounding(ok, tool).grounded
+    bad = {"answer": "In 2026 ROAS was 3.24x on $26,184 across 2026 campaigns.", "key_metrics": [], "recommendations": []}
+    assert check_grounding(bad, tool).unsupported_numbers == ["2026", "2026"]  # a bare number is still checked

@@ -55,6 +55,16 @@ class MCPToolbox:
         return [{"name": t.name, "description": t.description or "", "input_schema": _attr(t, "input_schema", "inputSchema")}
                 for t in self.tools]
 
+    def openai_tool_specs(self) -> list[dict]:
+        """MCP tool definitions -> OpenAI Responses API function-tool format.
+
+        strict=False because MCP schemas have optional parameters, which OpenAI's strict mode does not allow.
+        Arguments are still validated by the MCP server (Pydantic) before any tool runs.
+        """
+        return [{"type": "function", "name": t.name, "description": t.description or "",
+                 "parameters": _attr(t, "input_schema", "inputSchema"), "strict": False}
+                for t in self.tools]
+
     async def call(self, name: str, arguments: dict | None = None) -> ToolCallRecord:
         arguments = arguments or {}
         start = time.perf_counter()

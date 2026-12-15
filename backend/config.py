@@ -30,13 +30,18 @@ class Settings:
     readonly_database_url: str = field(
         default_factory=lambda: os.getenv("READONLY_DATABASE_URL", os.getenv("DATABASE_URL", ""))
     )
+    # LLM provider for the assistant: "anthropic" (default, LLM_MODEL) or "openai" (OPENAI_MODEL).
+    llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "anthropic").strip().lower())
     anthropic_api_key_present: bool = field(default_factory=lambda: bool(os.getenv("ANTHROPIC_API_KEY")))
+    openai_api_key_present: bool = field(default_factory=lambda: bool(os.getenv("OPENAI_API_KEY")))
+    openai_model: str = field(default_factory=lambda: os.getenv("OPENAI_MODEL", ""))
     llm_model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "claude-opus-5-5"))
     llm_effort: str = field(default_factory=lambda: os.getenv("LLM_EFFORT", "medium"))
     llm_max_tool_rounds: int = field(default_factory=lambda: int(os.getenv("LLM_MAX_TOOL_ROUNDS", "6")))
     # System prompt version from prompts/versions/ (v1 basic, v2 structured, v3 few-shot).
     prompt_version: str = field(default_factory=lambda: os.getenv("PROMPT_VERSION", "v2"))
-    # "auto" = Claude if a key is configured, otherwise the deterministic offline agent.
+    # "auto" = LLM if the provider's key is configured, otherwise the deterministic offline agent.
+    # "claude" is accepted as an older name for "llm".
     agent_mode: str = field(default_factory=lambda: os.getenv("AGENT_MODE", "auto"))
     roas_threshold: float = field(default_factory=lambda: float(os.getenv("ROAS_THRESHOLD", "2.0")))
     min_spend_for_review: float = field(default_factory=lambda: float(os.getenv("MIN_SPEND_FOR_REVIEW", "1000")))
@@ -47,10 +52,24 @@ class Settings:
     api_base_url: str = field(default_factory=lambda: os.getenv("API_BASE_URL", "http://localhost:8000"))
     debug: bool = field(default_factory=lambda: _bool("DEBUG", False))
 
+    @property
+    def llm_key_present(self) -> bool:
+        return self.openai_api_key_present if self.llm_provider == "openai" else self.anthropic_api_key_present
+
+    @property
+    def active_model(self) -> str:
+        return self.openai_model if self.llm_provider == "openai" else self.llm_model
+
     def resolved_agent_mode(self) -> str:
-        if self.agent_mode in {"claude", "offline"}:
-            return self.agent_mode
-        return "claude" if self.anthropic_api_key_present else "offline"
+        mode = normalize_mode(self.agent_mode)
+        if mode in {"llm", "offline"}:
+            return mode
+        return "llm" if self.llm_key_present else "offline"
+
+
+def normalize_mode(mode: str | None) -> str | None:
+    """'claude' was the original name of the LLM mode; keep accepting it."""
+    return "llm" if mode == "claude" else mode
 
 
 def get_settings() -> Settings:

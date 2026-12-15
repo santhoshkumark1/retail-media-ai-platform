@@ -11,7 +11,7 @@ not a measurement. What is real and what is assumed:
   Three scenarios (low / typical / high) are reported.
 - Not modelled: prompt-caching discounts (the system prompt is cached, so real cost should be lower).
 
-Real token counts and cost are recorded by `run_evals --mode claude` and replace this estimate.
+Real token counts and cost are recorded by `run_evals --mode llm` and replace this estimate.
 
     python -m evaluations.estimate_cost [--runs 3]
 """
@@ -89,7 +89,7 @@ def to_markdown(est: dict) -> str:
     lines = [
         "# Estimated Claude-mode eval cost (NOT measured)",
         "",
-        "Planning estimate only. No model was called. `run_evals --mode claude` records the real tokens and cost.",
+        "Planning estimate only. No model was called. `run_evals --mode llm` records the real tokens and cost.",
         "",
         "**Measured inputs:** prompt versions, eval questions, MCP tool definitions "
         f"(~{est['tool_definition_tokens']:,} tokens) and real tool results (median ~{est['median_tool_result_tokens']:,} tokens).",

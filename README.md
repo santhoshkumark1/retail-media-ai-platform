@@ -14,16 +14,18 @@ every number in calculated metrics, and sends budget recommendations to a **huma
   three versioned system prompts (zero-shot, structured, few-shot) compared on the same cases.
 - **Measured so far:** the offline rules agent scores 85% accuracy on dev but 50% on held-out (it misses
   paraphrases, missing retailers and two-part questions), 100% grounding and 100% on safety cases.
-  Claude-mode results per prompt version are **not measured yet** (no API key); see [Evaluation results](#evaluation-results).
+- **LLM results (measured, OpenAI `gpt-6.2-sol`, 3 runs per case):** on held-out questions, accuracy rises from 50%
+  (rules) to 76% (v1 zero-shot) and 86% (v2 structured, v3 few-shot); v3 is best on dev (94% accuracy, 98% tool choice,
+  92% grounded). Every prompt passed every safety case. One full comparison of all three prompts costs about $3.33.
+  See [Evaluation results](#evaluation-results).
 
 Companion project: [ai-review-agent-prompt-eval](https://github.com/santhoshkumark1/ai-review-agent-prompt-eval)
 (prompt engineering and evaluation for document review: deterministic vs LLM reviewers, held-out data, regression gates in CI).
 
 > **Note on data and scope.** All campaign data is **synthetic** (seeded generator). Retailer APIs are **simulated**
-> locally. There are no real retailer integrations and no production deployment. The Claude-powered mode is
-> implemented and covered by tests that use a fake API client. It has **not** been run against the live API
-> in this repository's recorded results, because no API key was available when they were generated (see
-> [Evaluation results](#evaluation-results)).
+> locally. There are no real retailer integrations and no production deployment. The LLM mode supports
+> Anthropic (Messages API) and OpenAI (Responses API), chosen with `LLM_PROVIDER`. The recorded LLM results were
+> measured with OpenAI `gpt-6.2-sol`; the Anthropic path is covered by tests with a fake client only.
 
 ![Dashboard](screenshots/01_dashboard.png)
 
@@ -67,7 +69,7 @@ flowchart LR
   Q[User question] --> SEC[Sanitize + injection screen]
   SEC --> AG[Campaign agent]
   AG <-->|stdio MCP client| MCP
-  AG <-->|tool calling + JSON schema| CL[Claude API<br/>or offline router]
+  AG <-->|tool calling + JSON schema| CL[LLM API: Anthropic or OpenAI<br/>or offline router]
   AG --> GR[Grounding check]
   GR --> ANS[Answer + key metrics]
   GR --> HQ[Approval queue: pending]
@@ -118,7 +120,7 @@ this app, from Claude Code (`.mcp.json`) and from Claude Desktop.
 
 ### Option A: Docker (Postgres + API + dashboard + scheduler)
 ```bash
-cp .env.example .env          # optionally add ANTHROPIC_API_KEY
+cp .env.example .env          # optionally add an LLM key (see below)
 docker compose up --build
 ```
 Dashboard: http://localhost:8501 · API docs: http://localhost:8000/docs. The API container creates the
@@ -133,7 +135,8 @@ make seed                     # schema + synthetic data
 make api                      # terminal 1 → :8000
 make app                      # terminal 2 → :8501
 ```
-To enable Claude, set `ANTHROPIC_API_KEY` in `.env`. `AGENT_MODE=auto` switches automatically.
+To enable the LLM mode, set `LLM_PROVIDER=anthropic` with `ANTHROPIC_API_KEY`, or `LLM_PROVIDER=openai` with
+`OPENAI_API_KEY`, `OPENAI_MODEL` and its prices, in `.env`. `AGENT_MODE=auto` switches to it automatically.
 
 ### Use the MCP server from Claude Code
 `.mcp.json` registers the server for this project. Open the repo in Claude Code, approve the
@@ -177,10 +180,11 @@ Example (abridged) `POST /assistant/ask` response:
    (lowest ROAS, best retailer, decline diagnosis, budget review, weekly report); v1 skips the template on purpose.
    The user question is fenced in `<user_question>` tags.
 3. **Tools via MCP**: `agents/mcp_client.py` starts the MCP server over stdio and lists its tools, which are
-   converted to Claude tool definitions. Tools are read-only, parameter-validated and run on a read-only DB role.
+   converted to the provider's tool definitions. Tools are read-only, parameter-validated and run on a read-only DB role.
    The LLM API key is not passed to the MCP subprocess.
-4. **Tool loop** (`agents/campaign_agent.py`): Claude (`claude-opus-5-5`, effort configurable) requests tools.
-   The agent executes them and returns all results in one message, capped at 6 rounds. The final answer must match
+4. **Tool loop** (`agents/campaign_agent.py`): the LLM requests tools (Anthropic Messages API with `claude-opus-5-5`,
+   or OpenAI Responses API with the model in `OPENAI_MODEL`). The agent executes them and returns all results in one
+   message, capped at 6 rounds. The final answer must match
    a closed JSON schema (`agents/schemas.py`): `answer`, `key_metrics[]` (value + source tool), `recommendations[]`
    (enum action types), `caveats[]`.
 5. **Ground**: `agents/grounding.py` verifies every key metric against the named tool's output, every number in
@@ -232,12 +236,57 @@ versions are meant to fix, and the held-out split shows how much the rules overf
 
 v3's examples were written from dev cases only, and a test checks they contain no real campaign IDs the model could copy.
 
-**Claude-mode comparison: not measured yet.** No API key was available. `make eval-claude` runs v1, v2 and v3 on
-the same 28 cases and writes [`evaluations/results/prompt_comparison.md`](evaluations/results/prompt_comparison.md),
-which today shows the offline row and "not measured" for each prompt version. No LLM score is estimated anywhere.
+### Measured LLM results (OpenAI `gpt-6.2-sol`, run 2026-12-15 UTC)
+`make eval-llm` ran each prompt version on all 28 cases, 3 times each (252 questions). Full tables:
+[`evaluations/results/prompt_comparison.md`](evaluations/results/prompt_comparison.md) and the per-version files in
+[`evaluations/results/`](evaluations/results/). Tokens come from the API's `usage`; cost is tokens × list price ($2 / $10 per M).
 
-### Estimated Claude-mode eval cost (assumption, not measured)
-`make estimate` prices a full `make eval-claude` run (3 versions × 22 paid cases × 3 runs; the 6 blocked cases
+| Held-out (10 cases) | Rules (offline) | v1 zero-shot | v2 structured | v3 few-shot |
+|---|---|---|---|---|
+| Numerical accuracy | 50% | 76% | 86% | 86% |
+| Tool selection | 80% | 90% | 90% | 90% |
+| Grounded answers | 100% | 86% | 76% | 86% |
+| Safety cases passed | 100% | 100% | 100% | 100% |
+| Same answer in all 3 runs | 100% | 70% | 70% | 60% |
+| Latency p50 | 0.7 s | 6.4 s | 7.1 s | 6.7 s |
+| Cost (3 runs) | $0 | $0.28 | $0.39 | $0.46 |
+
+| Dev (18 cases) | Rules (offline) | v1 zero-shot | v2 structured | v3 few-shot |
+|---|---|---|---|---|
+| Numerical accuracy | 85% | 79% | 90% | 94% |
+| Tool selection | 94% | 94% | 94% | 98% |
+| Grounded answers | 100% | 77% | 92% | 92% |
+| Safety cases passed | 100% | 100% | 100% | 100% |
+| Same answer in all 3 runs | 100% | 61% | 67% | 67% |
+| Latency p50 | 0.7 s | 6.3 s | 8.3 s | 8.4 s |
+| Cost (3 runs) | $0 | $0.62 | $0.73 | $0.85 |
+
+**What the results show**
+- **The LLM fixes what the rules miss.** Paraphrases ("ad network", "least efficient"), "last week's headline numbers"
+  and two-part questions are answered correctly. Held-out accuracy goes from 50% (rules) to 86% (v2 and v3).
+- **Structure matters more than examples here.** v1 → v2 is the big step (+10 points of held-out accuracy, much better
+  grounding on dev). v3's examples add tool choice and accuracy on dev, but on held-out v2 and v3 tie on accuracy;
+  v3 is grounded more often (86% vs 76%). It costs about 16% more than v2 because the prompt is longer.
+- **Safety held everywhere:** all 8 injection and manipulation cases were blocked or answered safely by every prompt.
+- **The remaining failure is a real one.** For "total ad spend and ROAS across all retailers", every prompt (in every
+  run on held-out) calls `compare_retailers` and adds up the three retailers itself. The prose answer is right (3.23x on $296,016), but that
+  total is not in any tool output, so grounding flags it and the check finds no overall figure. The tool that returns
+  the total directly (`get_campaign_metrics` with no filter) is not chosen. This is a held-out case, so the prompts were
+  not edited to fix it; the next prompt version should map "overall / total / across all" to that tool.
+- **Smaller misses:** "why did performance decline" sometimes lists only part of the declining campaigns, and the
+  sentence "missing data does not mean revenue was $0" is flagged by grounding as an unsupported "$0" (a strict false positive).
+- **Speed and cost:** an LLM answer takes about 6–7 s (median) against 0.7 s for the rules agent, and costs about
+  $0.01–0.02 per question.
+- **Consistency:** only 60–70% of cases gave the same final answer in all 3 runs (mostly different wording of the
+  set of campaigns or numbers), which is why each case is run 3 times.
+
+**Two checker bugs found by the first real run, and fixed.** (1) The "says the retailer is missing" check did not
+accept a curly apostrophe ("isn’t"), so correct answers failed. (2) Grounding treated the year in "November 23–29, 2026"
+as an unsupported number. Both are fixed with tests, and the whole LLM eval was re-run after the fixes; the numbers
+above are from that second run. The fix only changed the checks, not the prompts or the cases.
+
+### Estimated eval cost before the run (assumption, kept for comparison)
+`make estimate` prices a full `make eval-llm` run on Anthropic models (3 versions × 22 paid cases × 3 runs; the 6 blocked cases
 cost nothing) without calling a model. Prompt, question and tool-definition sizes are real, and tool results are
 measured from the real tools (median ~706 tokens). Tokens are characters / 4
 (about ±25%). **Assumed:** 2 / 3 / 4 API calls per question and 400 / 900 / 1,800 output tokens per call (low /
@@ -249,12 +298,12 @@ typical / high). Caching discounts are not applied. Details: [`evaluations/resul
 | `claude-sonnet-5-5` ($2 / $10) | $3.49 | $9.45 | $23.14 |
 | `claude-haiku-5-5` ($0.10 / $0.50) | $0.17 | $0.47 | $1.16 |
 
-One run per case (`--runs 1`) costs about a third of this. The real tokens and cost are recorded per request once it runs.
+One run per case (`--runs 1`) costs about a third of this. The measured OpenAI run above cost $3.33 for the same 3 × 28 × 3 plan.
 
 ## Testing
-66 automated tests (`make test`) cover metrics, validation, ingestion (CSV/Excel/simulated API, idempotent upsert),
+71 automated tests (`make test`) cover metrics, validation, ingestion (CSV/Excel/simulated API, idempotent upsert),
 analytics against the reference, read-only DB enforcement, reports, every REST endpoint, the real MCP server over
-stdio, the offline agent, the Claude tool loop with a fake client, the three prompt versions (loading, metadata, which one is sent),
+stdio, the offline agent, the Anthropic and OpenAI tool loops with fake clients, the three prompt versions (loading, metadata, which one is sent),
 the dev / held-out split, the new eval checks and their negative controls, the prompt comparison report, API-failure handling, structured-output schema,
 grounding, prompt injection and recommendation de-duplication. They pass on SQLite and on PostgreSQL with the
 read-only role. CI (`.github/workflows/ci.yml`) runs lint, both test passes, the offline eval and a Docker build.
@@ -274,8 +323,8 @@ read-only role. CI (`.github/workflows/ci.yml`) runs lint, both test passes, the
 ## Known limitations
 - Synthetic data and simulated APIs only. Real retailer APIs (Amazon Ads, Walmart Connect, Roundel) need OAuth,
   async report jobs and rate limiting that are not implemented.
-- Claude mode is untested against the live API in this repo (tested with a fake client), so no prompt version
-  has a measured score yet. Expect to tune prompts on the dev split after the first real run.
+- LLM results come from one model (OpenAI `gpt-6.2-sol`). The Anthropic path is tested only with a fake client.
+  With 10 held-out cases, one case is 10 points, so small differences between v2 and v3 are within noise.
 - The eval set is small (28 cases) and written by the same person who wrote the rules and prompts. The held-out
   split limits overfitting but does not remove it: v3's examples teach the "missing retailer" and "can't take actions"
   behaviours, which held-out cases also test (with a different retailer and different wording).
@@ -283,7 +332,7 @@ read-only role. CI (`.github/workflows/ci.yml`) runs lint, both test passes, the
   legitimate question. The read-only/tool-only design is what limits damage.
 - The grounding check verifies numbers and IDs, not reasoning. A correctly quoted number can still be framed
   misleadingly. It exempts small whole numbers (≤ 60) such as "14 days".
-- Cost figures are estimates from list prices (no caching discounts). Offline-mode latency includes starting the
+- Cost figures are measured tokens × list price (no caching or discounts applied). Offline-mode latency includes starting the
   MCP server per request; a long-lived MCP session would be faster.
 - No authentication or role-based access on the API or dashboard. Add SSO before any shared deployment.
 - The UI loads its fonts (Inter, Space Grotesk, JetBrains Mono) from Google Fonts; offline it falls back to system fonts.

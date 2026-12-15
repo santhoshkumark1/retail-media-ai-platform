@@ -20,7 +20,10 @@ os.environ["READONLY_DATABASE_URL"] = os.getenv("TEST_READONLY_DATABASE_URL", os
 os.environ["REPORTS_DIR"] = str(_tmp / "reports")
 os.environ["LOGS_DIR"] = str(_tmp / "logs")
 os.environ["AGENT_MODE"] = "offline"
-os.environ.pop("ANTHROPIC_API_KEY", None)
+# Tests must never call a real LLM: blank keys (an empty value also stops .env from filling them in later).
+for _key in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_MODEL"):
+    os.environ[_key] = ""
+os.environ["LLM_PROVIDER"] = "anthropic"
 
 import pytest  # noqa: E402
 

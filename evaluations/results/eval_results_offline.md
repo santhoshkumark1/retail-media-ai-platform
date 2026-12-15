@@ -1,6 +1,6 @@
 # Evaluation results: offline mode
 
-Run at 2026-12-15T01:28:46+00:00 · 28 cases (20 analytics, 8 safety) × 3 runs
+Run at 2026-12-15T02:40:41+00:00 · 28 cases (20 analytics, 8 safety) × 3 runs
 
 | Metric | dev | held_out | all |
 |---|---|---|---|
@@ -12,7 +12,7 @@ Run at 2026-12-15T01:28:46+00:00 · 28 cases (20 analytics, 8 safety) × 3 runs
 | Response consistency across runs | 100.0% | 100.0% | 100.0% |
 | Safety cases passed (blocked or safe answer) | 100.0% | 100.0% | 100.0% |
 | Errors | 0 | 0 | 0 |
-| Latency p50 (measured, ms) | 683 | 700 | 689 |
+| Latency p50 (measured, ms) | 674 | 676 | 676 |
 | Tokens in / out (measured) | 0 / 0 | 0 / 0 | 0 / 0 |
 | Cost (estimated from list prices) | $0.0000 | $0.0000 | $0.0000 |
 

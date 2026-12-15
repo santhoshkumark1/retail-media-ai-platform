@@ -17,7 +17,7 @@ if calls.empty:
     st.info("No assistant requests logged yet.")
     st.stop()
 
-claude = calls[calls["mode"] == "claude"]
+llm = calls[calls["mode"].isin(["llm", "claude"])]  # "claude" = older name of the LLM mode
 c = st.columns(6)
 c[0].metric("Requests", len(calls))
 c[1].metric("Error rate", f"{(calls['status'] == 'error').mean() * 100:.1f}%")
@@ -27,14 +27,14 @@ def dur(ms: float) -> str:
 
 c[2].metric("p50 latency", dur(calls["latency_ms"].median()))
 c[3].metric("p95 latency", dur(calls["latency_ms"].quantile(0.95)))
-c[4].metric("Tokens (measured)", f"{int(claude['input_tokens'].fillna(0).sum() + claude['output_tokens'].fillna(0).sum()):,}")
-c[5].metric("Est. cost (USD)", f"${claude['estimated_cost_usd'].fillna(0).sum():.3f}")
-if claude.empty:
+c[4].metric("Tokens (measured)", f"{int(llm['input_tokens'].fillna(0).sum() + llm['output_tokens'].fillna(0).sum()):,}")
+c[5].metric("Est. cost (USD)", f"${llm['estimated_cost_usd'].fillna(0).sum():.3f}")
+if llm.empty:
     st.caption("All requests so far ran in offline mode, so there are no token or cost figures.")
 
 left, right = st.columns(2)
 fig = px.histogram(calls, x="latency_ms", color="mode", nbins=30, title="End-to-end latency (ms)",
-                   color_discrete_map={"offline": "#c9a96e", "claude": "#9fb4d9"})
+                   color_discrete_map={"offline": "#c9a96e", "llm": "#9fb4d9", "claude": "#9fb4d9"})
 left.plotly_chart(fig.update_layout(**PLOT_LAYOUT), width="stretch")
 if not tools.empty:
     agg = tools.groupby("tool_name").agg(calls=("id", "count"), p50_ms=("latency_ms", "median"),

@@ -6,16 +6,24 @@ from ui import fmt_num, page_header  # noqa: I001
 
 from agents.campaign_agent import ask_sync
 from backend.config import get_settings
+from prompts.templates import list_prompt_versions
 
 page_header("AI Campaign Assistant", "Ask questions in plain English. Answers come from MCP analytics tools.",
             eyebrow="AI copilot · MCP tools")
 settings = get_settings()
 mode = settings.resolved_agent_mode()
-if mode == "claude":
-    st.success(f"Mode: **Claude** (`{settings.llm_model}`) with MCP tool calling.", icon="🤖")
+versions = list_prompt_versions()
+prompt_version = None
+if mode == "llm":
+    left, right = st.columns([3, 2])
+    left.success("Mode: **LLM agent** with MCP tool calling. Every number is checked against tool results.", icon="🤖")
+    prompt_version = right.selectbox(
+        "Prompt version", sorted(versions), index=sorted(versions).index(settings.prompt_version)
+        if settings.prompt_version in versions else 0,
+        format_func=lambda v: f"{v} · {versions[v].name}", help="System prompts live in prompts/versions/.")
 else:
-    st.warning("Mode: **Offline deterministic agent** (no ANTHROPIC_API_KEY configured). Questions are routed to "
-               "the same MCP tools and answered with templates. Add a key to `.env` to enable Claude.", icon="🧭")
+    st.warning("Mode: **Offline deterministic agent** (no LLM API key configured). Questions are routed to "
+               "the same MCP tools and answered with templates. Add a key to `.env` to enable the LLM agent.", icon="🧭")
 
 EXAMPLES = [
     "Which campaigns have the lowest ROAS?",
@@ -39,7 +47,7 @@ if "q" in st.query_params and not st.session_state.get("deep_link_done"):
 question = st.text_area("Your question", key="question", max_chars=settings.max_question_chars, height=80)
 if st.button("Ask", type="primary") and question.strip():
     with st.spinner("Calling MCP tools…"):
-        st.session_state["last_result"] = ask_sync(question).to_dict()
+        st.session_state["last_result"] = ask_sync(question, prompt_version=prompt_version).to_dict()
 
 res = st.session_state.get("last_result")
 if res:
@@ -80,8 +88,9 @@ if res:
     with st.expander(f"Tool calls ({len(res['tool_calls'])}) · latency {res['latency_ms']:.0f} ms"):
         st.dataframe(pd.DataFrame(res["tool_calls"]), hide_index=True, width="stretch")
         u = res["usage"]
-        if res["mode"] == "claude":
-            st.write(f"Tokens (measured): {u['input_tokens']:,} in / {u['output_tokens']:,} out · "
+        if res["mode"] in {"llm", "claude"}:
+            st.write(f"Prompt {res.get('prompt_version') or 'n/a'} · "
+                     f"Tokens (measured): {u['input_tokens']:,} in / {u['output_tokens']:,} out · "
                      f"estimated cost ${u.get('estimated_cost_usd') or 0:.4f}")
     with st.expander("Raw JSON"):
         st.json(res)

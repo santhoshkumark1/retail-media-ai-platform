@@ -1,4 +1,4 @@
-.PHONY: setup data seed api app scheduler mcp test lint eval eval-claude estimate compare report
+.PHONY: setup data seed api app scheduler mcp test lint eval eval-llm eval-claude estimate compare report
 PY=.venv/bin/python
 
 setup:      ## create venv and install deps
@@ -23,8 +23,10 @@ lint:
 	.venv/bin/ruff check .
 eval:       ## offline eval, all 28 cases (free)
 	$(PY) -m evaluations.run_evals --mode offline --runs 3
-eval-claude: ## all prompt versions in Claude mode (PAID API calls; see `make estimate` first)
-	$(PY) -m evaluations.run_evals --mode claude --prompt all --runs 3
+eval-llm: ## all prompt versions with the LLM set by LLM_PROVIDER (PAID API calls; see `make estimate` first)
+	$(PY) -m evaluations.run_evals --mode llm --prompt all --runs 3
+
+eval-claude: eval-llm ## old name for eval-llm
 estimate:   ## estimated Claude-mode eval cost (free, no model calls)
 	$(PY) -m evaluations.estimate_cost --runs 3
 compare:    ## rebuild the prompt comparison table from saved results

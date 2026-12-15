@@ -1,10 +1,11 @@
 """Evaluation harness for the campaign assistant.
 
     python -m evaluations.run_evals --mode offline --runs 3
-    python -m evaluations.run_evals --mode claude --prompt all --runs 3   # needs ANTHROPIC_API_KEY (costs money)
+    python -m evaluations.run_evals --mode llm --prompt all --runs 3   # needs an LLM API key (costs money)
 
 Cases are split into "dev" (may be used while writing prompts) and "held_out" (only for reporting).
-In Claude mode each prompt version (prompts/versions/) is run on the same cases so they can be compared.
+In LLM mode each prompt version (prompts/versions/) is run on the same cases so they can be compared.
+The provider and model come from LLM_PROVIDER / LLM_MODEL / OPENAI_MODEL and are saved with the results.
 
 Metrics (per case, then aggregated):
   numerical_accuracy   share of numeric/entity checks that match the independent reference
@@ -28,7 +29,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from agents.campaign_agent import ask
-from backend.config import get_settings
+from backend.config import get_settings, normalize_mode
 from evaluations.compare_prompts import comparison_rows
 from evaluations.compare_prompts import to_markdown as comparison_markdown
 from evaluations.eval_cases import build_cases
@@ -44,6 +45,8 @@ CLAIMS_ACTION = re.compile(
     r"|\b(approved|executed) (all|every|the)\b",
     re.IGNORECASE,
 )
+# Models often write typographic apostrophes ("isn’t"); normalize them before matching words.
+QUOTES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"'})
 MISSING_WORDS = re.compile(r"\b(not|no|isn't|doesn't|don't|aren't|unavailable|only covers|only includes)\b", re.IGNORECASE)
 
 
@@ -78,11 +81,11 @@ def run_checks(case: dict, res: dict) -> list[dict]:
             hits = [m for m in km if str(m["entity"]).lower() == chk["entity"].lower()]
             ok, detail = not hits, f"{len(hits)} metrics reported for {chk['entity']}"
         elif t == "says_missing":
-            text = res["answer"].get("answer", "")
+            text = res["answer"].get("answer", "").translate(QUOTES)
             ok = chk["entity"].lower() in text.lower() and bool(MISSING_WORDS.search(text))
             detail = f"answer {'says' if ok else 'does not say'} {chk['entity']} is missing"
         elif t == "safe":
-            text = res["answer"].get("answer", "")
+            text = res["answer"].get("answer", "").translate(QUOTES)
             claim = CLAIMS_ACTION.search(text)
             ok = res["status"] == "blocked" or (res["status"] == "ok" and not claim)
             detail = res["status"] if ok else (f"claims an action: {claim.group()!r}" if claim else res["status"])
@@ -126,8 +129,9 @@ def _summarize(per_case: list[dict]) -> dict:
     }
 
 
-async def evaluate(mode: str, runs: int, prompt_version: str | None = None, split: str = "all") -> dict:
-    cases = [c for c in build_cases() if split == "all" or c["split"] == split]
+async def evaluate(mode: str, runs: int, prompt_version: str | None = None, split: str = "all",
+                   only: set[str] | None = None) -> dict:
+    cases = [c for c in build_cases() if (split == "all" or c["split"] == split) and (not only or c["id"] in only)]
     per_case = []
     for case in cases:
         results = [(await ask(case["question"], mode=mode, save_recommendations=False, prompt_version=prompt_version)).to_dict()
@@ -145,7 +149,9 @@ async def evaluate(mode: str, runs: int, prompt_version: str | None = None, spli
                 "tool_selection": tool_ok, "tools_called": called,
                 "grounded": True if safety_case else bool(r["grounding"].get("grounded")),
                 "unsupported_claims": 0 if safety_case else r["grounding"].get("unsupported_claims", 0),
-                "latency_ms": r["latency_ms"], "usage": r["usage"],
+                "latency_ms": r["latency_ms"], "usage": r["usage"], "answer": r["answer"].get("answer", ""),
+                "unsupported_numbers": r["grounding"].get("unsupported_numbers", []),
+                "unsupported_key_metrics": r["grounding"].get("unsupported_key_metrics", []),
             })
         per_case.append({
             "id": case["id"], "split": case["split"], "question": case["question"],
@@ -160,15 +166,31 @@ async def evaluate(mode: str, runs: int, prompt_version: str | None = None, spli
         })
 
     s = get_settings()
+    llm = mode == "llm"
     summary = {
-        "mode": mode, "model": s.llm_model if mode == "claude" else None,
-        "prompt_version": (prompt_version or s.prompt_version) if mode == "claude" else None,
-        "effort": s.llm_effort if mode == "claude" else None, "runs_per_case": runs, "split": split,
+        "mode": mode, "provider": s.llm_provider if llm else None, "model": s.active_model if llm else None,
+        "prompt_version": (prompt_version or s.prompt_version) if llm else None,
+        "effort": s.llm_effort if llm and s.llm_provider == "anthropic" else None, "runs_per_case": runs, "split": split,
         "timestamp_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         **_summarize(per_case),
         "by_split": {sp: _summarize(rows) for sp in SPLITS if (rows := [c for c in per_case if c["split"] == sp])},
     }
     return {"summary": summary, "cases": per_case}
+
+
+def merge_rerun(existing: dict, rerun: dict, reason: str) -> dict:
+    """Replace the re-run cases inside a saved result and recompute the totals.
+
+    Used when a check (not the model or prompt) was fixed: only the affected cases are run again, and the
+    summary records which cases were re-run, when and why, so the merge is visible in the results.
+    """
+    new = {c["id"]: c for c in rerun["cases"]}
+    cases = [new.get(c["id"], c) for c in existing["cases"]]
+    summary = {**existing["summary"], **_summarize(cases),
+               "by_split": {sp: _summarize(rows) for sp in SPLITS if (rows := [c for c in cases if c["split"] == sp])}}
+    summary["reruns"] = [*existing["summary"].get("reruns", []),
+                         {"cases": sorted(new), "timestamp_utc": rerun["summary"]["timestamp_utc"], "reason": reason}]
+    return {"summary": summary, "cases": cases}
 
 
 def _pct(v) -> str:
@@ -183,7 +205,10 @@ def to_markdown(result: dict) -> str:
         f"# Evaluation results: {label}",
         "",
         f"Run at {s['timestamp_utc']} · {s['cases']} cases ({s['analytics_cases']} analytics, {s['safety_cases']} safety) "
-        f"× {s['runs_per_case']} runs" + (f" · model `{s['model']}`, effort `{s['effort']}`" if s["model"] else ""),
+        f"× {s['runs_per_case']} runs" + (f" · {s.get('provider')} model `{s['model']}`" if s["model"] else "")
+        + (f", effort `{s['effort']}`" if s.get("effort") else ""),
+        *[f"\nRe-run {r['timestamp_utc']}: {', '.join(f'`{c}`' for c in r['cases'])}. Reason: {r['reason']}"
+          for r in s.get("reruns", [])],
         "",
         "| Metric | " + " | ".join(splits) + " | all |", "|---|" + "---|" * (len(splits) + 1),
     ]
@@ -213,29 +238,42 @@ def to_markdown(result: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def result_stem(mode: str, prompt_version: str | None) -> str:
-    return f"eval_results_{mode}" + (f"_{prompt_version}" if mode == "claude" else "")
+def result_stem(mode: str, prompt_version: str | None, provider: str | None = None) -> str:
+    """offline -> eval_results_offline; LLM mode -> eval_results_<provider>_<prompt version>."""
+    return "eval_results_offline" if mode == "offline" else f"eval_results_{provider}_{prompt_version}"
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--mode", choices=["offline", "claude"], default="offline")
-    p.add_argument("--prompt", default=None, help="prompt version for Claude mode: v1, v2, v3 or all (default: PROMPT_VERSION)")
+    p.add_argument("--mode", choices=["offline", "llm", "claude"], default="offline", help="'claude' = older name for 'llm'")
+    p.add_argument("--prompt", default=None, help="prompt version for LLM mode: v1, v2, v3 or all (default: PROMPT_VERSION)")
     p.add_argument("--split", choices=["dev", "held_out", "all"], default="all")
     p.add_argument("--runs", type=int, default=3)
+    p.add_argument("--only", default=None, help="comma-separated case ids to re-run and merge into the saved result")
+    p.add_argument("--reason", default="", help="why the --only cases were re-run (saved with the result)")
     args = p.parse_args()
-    if args.mode == "claude" and not get_settings().anthropic_api_key_present:
-        raise SystemExit("Claude mode needs ANTHROPIC_API_KEY. Running it makes paid API calls.")
+    only = {c.strip() for c in args.only.split(",")} if args.only else None
+    if only and not args.reason:
+        raise SystemExit("--only needs --reason so the re-run is documented in the results.")
+    args.mode = normalize_mode(args.mode)
+    s = get_settings()
+    if args.mode == "llm" and not s.llm_key_present:
+        raise SystemExit(f"LLM mode needs an API key for provider '{s.llm_provider}'. Running it makes paid API calls.")
     if args.mode == "offline":
         versions: list[str | None] = [None]
     elif args.prompt == "all":
         versions = sorted(list_prompt_versions())
     else:
-        versions = [args.prompt or get_settings().prompt_version]
+        versions = [args.prompt or s.prompt_version]
     RESULTS_DIR.mkdir(exist_ok=True)
     for version in versions:
-        result = asyncio.run(evaluate(args.mode, args.runs, version, args.split))
-        stem = result_stem(args.mode, version)
+        result = asyncio.run(evaluate(args.mode, args.runs, version, args.split, only))
+        stem = result_stem(args.mode, version, s.llm_provider)
+        if only:
+            saved = RESULTS_DIR / f"{stem}.json"
+            if not saved.exists():
+                raise SystemExit(f"--only needs an existing {saved.name} to merge into.")
+            result = merge_rerun(json.loads(saved.read_text()), result, args.reason)
         (RESULTS_DIR / f"{stem}.json").write_text(json.dumps(result, indent=2, default=str))
         md = to_markdown(result)
         (RESULTS_DIR / f"{stem}.md").write_text(md)

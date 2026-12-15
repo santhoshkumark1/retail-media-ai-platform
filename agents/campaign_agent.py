@@ -3,7 +3,8 @@
 Flow for every question:
   1. sanitize + prompt-injection screen         (backend/security.py)
   2. connect to the MCP analytics server         (agents/mcp_client.py)
-  3a. mode "claude":  Claude Messages API tool loop over the MCP tools, structured JSON output
+  3a. mode "llm":     LLM tool loop over the MCP tools with structured JSON output. Provider from LLM_PROVIDER:
+                      Anthropic Messages API (default) or OpenAI Responses API. ("claude" = older name for "llm".)
   3b. mode "offline": deterministic intent router -> same MCP tools -> templated answer
   4. validate output (Pydantic) + grounding check (agents/grounding.py)
   5. queue recommendations as PENDING for human approval (never executed)
@@ -22,7 +23,7 @@ from agents.grounding import check_grounding
 from agents.mcp_client import MCPToolbox, mcp_toolbox
 from agents.schemas import AgentAnswer, answer_json_schema
 from backend import observability as obs
-from backend.config import get_settings
+from backend.config import get_settings, normalize_mode
 from backend.recommendations import save_pending
 from backend.security import sanitize_question, screen_question
 from prompts.templates import build_user_message, classify_intent, get_prompt_version
@@ -255,6 +256,65 @@ async def run_claude(question: str, intent: str, tb: MCPToolbox, usage: dict, pr
     raise RuntimeError(f"No final answer after {s.llm_max_tool_rounds} tool rounds.")
 
 
+# --------------------------------------------------------------------------- OpenAI agent
+async def run_openai(question: str, intent: str, tb: MCPToolbox, usage: dict, prompt_version: str | None = None) -> dict:
+    """Same contract as run_claude: same prompt version, MCP tools, JSON schema and Pydantic validation.
+
+    Uses the Responses API: on current OpenAI reasoning models, Chat Completions does not allow function
+    tools together with reasoning. Each turn continues from the previous response (previous_response_id),
+    so the model's reasoning items stay with the conversation on OpenAI's side.
+    """
+    import openai  # imported lazily so other modes work without it configured
+
+    s = get_settings()
+    if not s.openai_model:
+        raise RuntimeError("Set OPENAI_MODEL to use LLM_PROVIDER=openai.")
+    pv = get_prompt_version(prompt_version or s.prompt_version)
+    client = openai.AsyncOpenAI()
+    scope = extract_scope(question)
+    scope_txt = f" for {scope['campaign_id'] or scope['retailer']}" if (scope["campaign_id"] or scope["retailer"]) else ""
+    tools = tb.openai_tool_specs()
+    text_format = {"format": {"type": "json_schema", "name": "agent_answer", "schema": answer_json_schema(), "strict": True}}
+    next_input: list[dict] = [{"role": "user", "content": build_user_message(question, intent, scope_txt, pv.use_task_templates)}]
+    previous_id = None
+
+    for _ in range(s.llm_max_tool_rounds):
+        resp = await client.responses.create(model=s.openai_model, instructions=pv.system, input=next_input, tools=tools,
+                                             text=text_format, max_output_tokens=16000, previous_response_id=previous_id)
+        usage["input_tokens"] += resp.usage.input_tokens or 0
+        usage["output_tokens"] += resp.usage.output_tokens or 0
+        usage["api_calls"] += 1
+        previous_id = resp.id
+        calls = [item for item in resp.output if item.type == "function_call"]
+        if calls:
+            next_input = []
+            for call in calls:
+                try:
+                    args = json.loads(call.arguments or "{}")
+                except json.JSONDecodeError:
+                    args = None
+                if not isinstance(args, dict):
+                    content = "Tool arguments were not a valid JSON object. Call the tool again with valid JSON."
+                else:
+                    rec = await tb.call(call.name, args)
+                    content = rec.error if rec.is_error else json.dumps(rec.result, default=str)[:MAX_TOOL_RESULT_CHARS]
+                next_input.append({"type": "function_call_output", "call_id": call.call_id, "output": content})
+            continue
+        parts = [c for item in resp.output if item.type == "message" for c in item.content]
+        if any(c.type == "refusal" for c in parts):
+            return _empty_answer("The model declined to answer this request.", ["Model refusal."])
+        if resp.status == "incomplete":
+            raise RuntimeError(f"Model response incomplete: {getattr(resp.incomplete_details, 'reason', 'unknown')}.")
+        text = "".join(c.text for c in parts if c.type == "output_text")
+        return AgentAnswer.model_validate(json.loads(text)).model_dump()
+    raise RuntimeError(f"No final answer after {s.llm_max_tool_rounds} tool rounds.")
+
+
+async def run_llm(question: str, intent: str, tb: MCPToolbox, usage: dict, prompt_version: str | None = None) -> dict:
+    runner = run_openai if get_settings().llm_provider == "openai" else run_claude
+    return await runner(question, intent, tb, usage, prompt_version)
+
+
 # --------------------------------------------------------------------------- entry point
 def _root_cause(exc: BaseException) -> BaseException:
     """anyio task groups (used by the MCP client) wrap errors in ExceptionGroup; log the real one."""
@@ -269,7 +329,7 @@ async def ask(question: str, mode: str | None = None, save_recommendations: bool
     s = get_settings()
     prompt_version = prompt_version or s.prompt_version
     request_id = uuid.uuid4().hex[:16]
-    mode = mode or s.resolved_agent_mode()
+    mode = normalize_mode(mode) or s.resolved_agent_mode()
     start = time.perf_counter()
     usage = {"input_tokens": 0, "output_tokens": 0, "api_calls": 0}
 
@@ -286,8 +346,8 @@ async def ask(question: str, mode: str | None = None, save_recommendations: bool
     status, error, answer, tb_calls = "ok", None, None, []
     try:
         async with mcp_toolbox() as tb:
-            if mode == "claude":
-                answer = await run_claude(question, intent, tb, usage, prompt_version)
+            if mode == "llm":
+                answer = await run_llm(question, intent, tb, usage, prompt_version)
             else:
                 answer = await run_offline(question, intent, tb)
             tb_calls = tb.calls
@@ -309,9 +369,9 @@ async def ask(question: str, mode: str | None = None, save_recommendations: bool
         saved = save_pending([{**r, "supporting_metrics": {m["name"]: m["value"] for m in r["supporting_metrics"]}}
                               for r in answer["recommendations"]], question, mode)
 
-    model = s.llm_model if mode == "claude" else None
-    obs.record_llm_call(request_id, mode, model, usage["input_tokens"] if mode == "claude" else None,
-                        usage["output_tokens"] if mode == "claude" else None, latency, status, error)
+    model = s.active_model if mode == "llm" else None
+    obs.record_llm_call(request_id, mode, model, usage["input_tokens"] if mode == "llm" else None,
+                        usage["output_tokens"] if mode == "llm" else None, latency, status, error)
     obs.record_tool_calls(request_id, tb_calls)
     usage["estimated_cost_usd"] = obs.estimate_cost_usd(model or "", usage["input_tokens"], usage["output_tokens"])
     return AgentResult(
@@ -319,7 +379,7 @@ async def ask(question: str, mode: str | None = None, save_recommendations: bool
         tool_calls=[{"name": c.name, "arguments": c.arguments, "latency_ms": round(c.latency_ms, 1),
                      "is_error": c.is_error, "error": c.error} for c in tb_calls],
         grounding=grounding, usage=usage, latency_ms=round(latency, 1), error=error, saved_recommendation_ids=saved,
-        prompt_version=prompt_version if mode == "claude" else None,
+        prompt_version=prompt_version if mode == "llm" else None,
     )
 
 

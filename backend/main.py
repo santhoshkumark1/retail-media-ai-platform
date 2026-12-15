@@ -123,14 +123,15 @@ def ingest_retailer(retailer: Literal["amazon", "walmart", "target"], body: Reta
 # ---------------------------------------------------------------- AI assistant
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=3, max_length=1000)
-    mode: Literal["claude", "offline"] | None = None
+    mode: Literal["llm", "claude", "offline"] | None = None  # "claude" = older name for "llm"
     queue_recommendations: bool = True
 
 
 @app.post("/assistant/ask")
 async def assistant_ask(req: AskRequest):
-    if req.mode == "claude" and not get_settings().anthropic_api_key_present:
-        raise HTTPException(400, "Claude mode requested but ANTHROPIC_API_KEY is not configured")
+    s = get_settings()
+    if req.mode in {"llm", "claude"} and not s.llm_key_present:
+        raise HTTPException(400, f"LLM mode requested but no API key is configured for provider '{s.llm_provider}'")
     result = await ask(req.question, req.mode, req.queue_recommendations)
     return result.to_dict()
 

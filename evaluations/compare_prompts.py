@@ -1,7 +1,8 @@
 """Side-by-side table: offline baseline vs each prompt version, per split.
 
 Reads the saved results in evaluations/results/ and never runs anything itself. A prompt version
-with no saved Claude-mode result is shown as "not measured"; no number is ever filled in for it.
+with no saved LLM-mode result is shown as "not measured"; no number is ever filled in for it.
+Results from every provider found (eval_results_<provider>_<version>.json) get their own rows.
 
     python -m evaluations.compare_prompts
 """
@@ -25,8 +26,14 @@ def _load(stem: str) -> dict | None:
 
 def comparison_rows() -> list[dict]:
     rows = [{"reviewer": "Offline rules (no LLM)", "summary": _load("eval_results_offline")}]
-    for version, pv in sorted(list_prompt_versions().items()):
-        rows.append({"reviewer": f"Claude {version}: {pv.name}", "summary": _load(f"eval_results_claude_{version}")})
+    versions = sorted(list_prompt_versions().items())
+    providers = sorted({p.stem.split("_")[2] for p in RESULTS_DIR.glob("eval_results_*_v*.json")} - {"offline"})
+    for provider in providers or [None]:
+        for version, pv in versions:
+            summary = _load(f"eval_results_{provider}_{version}") if provider else None
+            model = f" `{summary['model']}`" if summary and summary.get("model") else ""
+            label = f"LLM{model} {version}: {pv.name}" if provider else f"LLM {version}: {pv.name}"
+            rows.append({"reviewer": label, "summary": summary})
     return rows
 
 
@@ -36,7 +43,7 @@ def _fmt(v) -> str:
 
 def to_markdown(rows: list[dict]) -> str:
     lines = ["# Prompt comparison", "",
-             "Same cases and same checks for every row. \"not measured\" means no Claude-mode run has been saved for",
+             "Same cases and same checks for every row. \"not measured\" means no LLM-mode run has been saved for",
              "that prompt version yet (it needs an API key and costs money); no value is estimated for it.", ""]
     for split in SPLITS:
         lines += [f"## {split}", "", "| Reviewer | " + " | ".join(m[1] for m in METRICS) + " | Tokens in / out | Cost |",

@@ -1,5 +1,6 @@
 # Runtime (pinned versions verified with Python 3.11 on 2026-12-14)
 anthropic[mcp]==2.20.0
+openai==3.69.0
 mcp==2.3.0
 fastapi==0.168.1
 uvicorn[standard]==0.57.0

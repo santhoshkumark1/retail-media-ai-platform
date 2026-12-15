@@ -1,13 +1,15 @@
 """LLM / tool observability.
 
 MEASURED  : input/output tokens (from the API's `usage` field), latency (wall clock), errors.
-ESTIMATED : cost in USD = tokens x public list price below. Excludes prompt-caching discounts,
+ESTIMATED : cost in USD = tokens x public list price below (OpenAI: the prices set in
+            OPENAI_INPUT_PRICE_PER_MTOK / OPENAI_OUTPUT_PRICE_PER_MTOK). Excludes caching discounts,
             taxes and negotiated rates; treat as an order-of-magnitude estimate.
 """
 from __future__ import annotations
 
 import json
 import logging
+import os
 from logging.handlers import RotatingFileHandler
 
 import pandas as pd
@@ -25,10 +27,21 @@ PRICE_PER_MTOK = {
 }
 
 
+def model_prices(model: str) -> tuple[float, float] | None:
+    if model in PRICE_PER_MTOK:
+        return PRICE_PER_MTOK[model]
+    if model and model == os.getenv("OPENAI_MODEL"):
+        pin, pout = os.getenv("OPENAI_INPUT_PRICE_PER_MTOK"), os.getenv("OPENAI_OUTPUT_PRICE_PER_MTOK")
+        if pin and pout:
+            return float(pin), float(pout)
+    return None
+
+
 def estimate_cost_usd(model: str, input_tokens: int | None, output_tokens: int | None) -> float | None:
-    if model not in PRICE_PER_MTOK or input_tokens is None or output_tokens is None:
+    prices = model_prices(model)
+    if prices is None or input_tokens is None or output_tokens is None:
         return None
-    pin, pout = PRICE_PER_MTOK[model]
+    pin, pout = prices
     return round(input_tokens / 1e6 * pin + output_tokens / 1e6 * pout, 6)
 
 

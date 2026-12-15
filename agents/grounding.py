@@ -16,6 +16,9 @@ from dataclasses import dataclass, field
 
 NUMBER_RE = re.compile(r"(?<![\w.])[-+]?\$?\d[\d,]*(?:\.\d+)?\s*(?:%|x\b|k\b|K\b)?")
 DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+# Dates written in prose ("November 23–29, 2026", "Nov 17, 2026", "November 2026"): the year is not a metric.
+_MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?"
+PROSE_DATE_RE = re.compile(rf"\b{_MONTH}\s+(?:\d{{1,2}}(?:\s*[–-]\s*(?:{_MONTH}\s+)?\d{{1,2}})?,?\s+)?(?:19|20)\d{{2}}\b")
 CAMPAIGN_RE = re.compile(r"\b[A-Z]{3}-C\d{3}\b")
 
 
@@ -113,7 +116,7 @@ def check_grounding(answer: dict, tool_results: list[tuple[str, dict]]) -> Groun
         if not any(abs(km["value"] - t) <= max(1e-6, abs(t) * 0.001) for t in truth):
             rep.unsupported_key_metrics.append(f"{km.get('name')}={km.get('value')} ({km.get('source_tool')})")
 
-    text = DATE_RE.sub(" ", answer.get("answer", ""))
+    text = PROSE_DATE_RE.sub(" ", DATE_RE.sub(" ", answer.get("answer", "")))
     text = CAMPAIGN_RE.sub(" ", text)
     for m in NUMBER_RE.finditer(text):
         parsed = _parse(m.group())

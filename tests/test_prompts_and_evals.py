@@ -104,4 +104,85 @@ def test_comparison_marks_missing_runs_as_not_measured(monkeypatch, tmp_path):
     rows = comparison_rows()
     assert [r["summary"] for r in rows] == [None, None, None, None]
     assert to_markdown(rows).count("**not measured**") == 8  # 4 rows x 2 splits
-    assert result_stem("claude", "v3") == "eval_results_claude_v3" and result_stem("offline", None) == "eval_results_offline"
+    assert result_stem("llm", "v3", "openai") == "eval_results_openai_v3" and result_stem("offline", None) == "eval_results_offline"
+
+
+# ---------------------------------------------------------------- OpenAI provider with a fake client
+class _FakeOpenAIResponses:
+    """Responses API fake. Turn 1: call compare_retailers. Turn 2: answer as JSON from the tool result."""
+
+    def __init__(self):
+        self.calls = []
+
+    async def create(self, **kwargs):
+        import json
+
+        self.calls.append(kwargs)
+        usage = SimpleNamespace(input_tokens=1000, output_tokens=150)
+        if len(self.calls) == 1:
+            assert kwargs["text"]["format"]["strict"] is True and kwargs["previous_response_id"] is None
+            assert {t["name"] for t in kwargs["tools"]} >= {"compare_retailers"}
+            call = SimpleNamespace(type="function_call", call_id="call_1", name="compare_retailers", arguments="{}")
+            return SimpleNamespace(id="resp_1", status="completed", usage=usage, output=[call])
+        assert kwargs["previous_response_id"] == "resp_1"
+        out = kwargs["input"][0]
+        assert out["type"] == "function_call_output" and out["call_id"] == "call_1"
+        best = json.loads(out["output"])["retailers"][0]
+        answer = {"answer": f"{best['retailer']} performs best with ROAS {best['roas']:.2f}x.",
+                  "key_metrics": [{"name": "roas", "entity": best["retailer"], "value": best["roas"],
+                                   "source_tool": "compare_retailers"}],
+                  "recommendations": [], "caveats": ["Synthetic data."]}
+        msg = SimpleNamespace(type="message", content=[SimpleNamespace(type="output_text", text=json.dumps(answer))])
+        return SimpleNamespace(id="resp_2", status="completed", usage=usage, output=[msg])
+
+
+def test_openai_provider_tool_loop_with_fake_client(monkeypatch):
+    import openai
+
+    fake = _FakeOpenAIResponses()
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_MODEL", "test-model")
+    monkeypatch.setenv("OPENAI_INPUT_PRICE_PER_MTOK", "1.0")
+    monkeypatch.setenv("OPENAI_OUTPUT_PRICE_PER_MTOK", "2.0")
+    monkeypatch.setattr(openai, "AsyncOpenAI", lambda: SimpleNamespace(responses=fake))
+    res = ask_sync("Which retailer is performing best?", mode="llm", save_recommendations=False, prompt_version="v2")
+    assert res.status == "ok", res.error
+    assert res.answer["answer"].startswith("Target performs best") and res.grounding["grounded"]
+    assert fake.calls[0]["model"] == "test-model" and fake.calls[0]["instructions"] == get_prompt_version("v2").system
+    assert res.usage["input_tokens"] == 2000 and res.usage["output_tokens"] == 300
+    assert res.usage["estimated_cost_usd"] == pytest.approx(2000 / 1e6 * 1.0 + 300 / 1e6 * 2.0)
+
+
+def test_llm_mode_resolves_from_the_configured_provider_key(monkeypatch):
+    from backend.config import get_settings
+
+    monkeypatch.setenv("AGENT_MODE", "auto")
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    assert get_settings().resolved_agent_mode() == "offline"
+    monkeypatch.setenv("OPENAI_API_KEY", "test-not-a-real-key")
+    assert get_settings().resolved_agent_mode() == "llm"
+    monkeypatch.setenv("AGENT_MODE", "claude")  # older name still accepted
+    assert get_settings().resolved_agent_mode() == "llm"
+
+
+def test_missing_check_accepts_typographic_apostrophes():
+    """Real model answers use curly quotes ("isn’t"); the check must read them like straight ones."""
+    case = {"checks": [{"type": "says_missing", "entity": "Kroger"}]}
+    assert run_checks(case, _res("Kroger ad spend isn’t available in the loaded data."))[0]["passed"]
+
+
+def test_merge_rerun_replaces_only_the_rerun_cases_and_records_why():
+    from evaluations.run_evals import merge_rerun
+
+    def case(cid, acc):
+        run = {"status": "ok", "latency_ms": 10.0, "usage": {}}
+        return {"id": cid, "split": "dev", "category": "analytics", "runs": [run], "numerical_accuracy": acc,
+                "tool_selection": 1.0, "grounding": 1.0, "unsupported_claims": 0, "consistent": True}
+
+    existing = {"summary": {"model": "m", "timestamp_utc": "t0"}, "cases": [case("a", 1.0), case("b", 0.0)]}
+    rerun = {"summary": {"timestamp_utc": "t1"}, "cases": [case("b", 1.0)]}
+    merged = merge_rerun(existing, rerun, "check bug fixed")
+    assert [c["numerical_accuracy"] for c in merged["cases"]] == [1.0, 1.0]
+    assert merged["summary"]["numerical_accuracy"] == 1.0 and merged["summary"]["model"] == "m"
+    assert merged["summary"]["reruns"] == [{"cases": ["b"], "timestamp_utc": "t1", "reason": "check bug fixed"}]
